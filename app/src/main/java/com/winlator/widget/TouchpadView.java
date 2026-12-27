@@ -56,6 +56,9 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
     private MouseMovementListener mouseMovementListener;
     private int lastAbsoluteMouseX, lastAbsoluteMouseY;
     private boolean hasAbsoluteMousePosition;
+    private static final XKeycode STYLUS_DRAG_BUTTON_KEY = XKeycode.KEY_E;
+    private boolean stylusLeftDragActive;
+    private boolean stylusButtonWasPressed;
 
     public void setMouseMovementListener(MouseMovementListener listener) {
         mouseMovementListener = listener;
@@ -423,7 +426,9 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
 
         switch (action) {
             case MotionEvent.ACTION_DOWN:
-                if (isStylusButtonPressed(event)) {
+                stylusButtonWasPressed = isStylusButtonPressed(event);
+                stylusLeftDragActive = !stylusButtonWasPressed;
+                if (stylusButtonWasPressed) {
                     handleStylusRightClick(event);
                 } else {
                     handleStylusLeftClick(event);
@@ -431,6 +436,7 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
                 break;
             case MotionEvent.ACTION_MOVE:
                 handleStylusMove(event);
+                handleStylusButtonDuringDrag(event);
                 break;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
@@ -471,7 +477,24 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
         moveAbsoluteMouse((int) transformedPoint[0], (int) transformedPoint[1]);
     }
 
+    private void handleStylusButtonDuringDrag(MotionEvent event) {
+        if (!stylusLeftDragActive) return;
+
+        boolean buttonPressed = isStylusButtonPressed(event);
+        if (buttonPressed && !stylusButtonWasPressed) {
+            tapStylusDragKey();
+        }
+        stylusButtonWasPressed = buttonPressed;
+    }
+
+    private void tapStylusDragKey() {
+        xServer.injectKeyPress(STYLUS_DRAG_BUTTON_KEY);
+        xServer.injectKeyRelease(STYLUS_DRAG_BUTTON_KEY);
+    }
+
     private void handleStylusUp(MotionEvent event) {
+        stylusLeftDragActive = false;
+        stylusButtonWasPressed = false;
         xServer.injectPointerButtonRelease(Pointer.Button.BUTTON_LEFT);
         xServer.injectPointerButtonRelease(Pointer.Button.BUTTON_RIGHT);
     }
